@@ -23,18 +23,76 @@ const CODES = {
 async function getJson(url) {
   let r;
   try {
-    r = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  } catch {
+    r = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: { 'User-Agent': 'WeatherStation/1.0' },
+    });
+  } catch (err) {
+    console.error(`Upstream fetch failed (${url}):`, err.message);
     const e = new Error('Weather service unreachable');
     e.status = 502;
     throw e;
   }
   if (!r.ok) {
-    const e = new Error('Weather service error');
+    console.error(`Upstream HTTP ${r.status} (${url})`);
+    const e = new Error(`Weather service error (${r.status})`);
     e.status = 502;
     throw e;
   }
   return r.json();
+}
+
+async function fetchFromOpenMeteo(city) {
+  const geo = await getJson(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`
+  );
+  if (!geo.results || !geo.results.length) {
+    return null;
+  }
+  const place = geo.results[0];
+
+  const wx = await getJson(
+    'https://api.open-meteo.com/v1/forecast' +
+    `?latitude=${place.latitude}&longitude=${place.longitude}` +
+    '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m' +
+    '&timezone=auto'
+  );
+  const c = wx.current;
+
+  return {
+    city: place.name,
+    region: place.admin1 || '',
+    country: place.country || '',
+    temperature: c.temperature_2m,
+    feelsLike: c.apparent_temperature,
+    humidity: c.relative_humidity_2m,
+    windSpeed: c.wind_speed_10m,
+    windDirection: c.wind_direction_10m,
+    conditions: CODES[c.weather_code] || 'Unknown',
+    time: c.time,
+  };
+}
+
+async function fetchFromWttr(city) {
+  const data = await getJson(`https://wttr.in/${encodeURIComponent(city)}?format=j1`);
+  const cur = data.current_condition && data.current_condition[0];
+  const area = (data.nearest_area && data.nearest_area[0]) || {};
+  if (!cur) {
+    return null;
+  }
+
+  return {
+    city: (area.areaName && area.areaName[0] && area.areaName[0].value) || city,
+    region: (area.region && area.region[0] && area.region[0].value) || '',
+    country: (area.country && area.country[0] && area.country[0].value) || '',
+    temperature: Number(cur.temp_C),
+    feelsLike: Number(cur.FeelsLikeC),
+    humidity: Number(cur.humidity),
+    windSpeed: Number(cur.windspeedKmph),
+    windDirection: Number(cur.winddirDegree),
+    conditions: (cur.weatherDesc && cur.weatherDesc[0] && cur.weatherDesc[0].value) || 'Unknown',
+    time: new Date().toISOString(),
+  };
 }
 
 async function handler(req, res, next) {
@@ -45,34 +103,20 @@ async function handler(req, res, next) {
     }
     const { city } = matchedData(req);
 
-    const geo = await getJson(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`
-    );
-    if (!geo.results || !geo.results.length) {
+    let weather;
+    try {
+      weather = await fetchFromOpenMeteo(city);
+    } catch (err) {
+      if (err.status !== 502) throw err;
+      console.warn(`Open-Meteo failed (${err.message}), falling back to wttr.in`);
+      weather = await fetchFromWttr(city);
+    }
+
+    if (!weather) {
       return res.status(404).json({ error: `City "${city}" not found` });
     }
-    const place = geo.results[0];
 
-    const wx = await getJson(
-      'https://api.open-meteo.com/v1/forecast' +
-      `?latitude=${place.latitude}&longitude=${place.longitude}` +
-      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m' +
-      '&timezone=auto'
-    );
-    const c = wx.current;
-
-    res.json({
-      city: place.name,
-      region: place.admin1 || '',
-      country: place.country || '',
-      temperature: c.temperature_2m,
-      feelsLike: c.apparent_temperature,
-      humidity: c.relative_humidity_2m,
-      windSpeed: c.wind_speed_10m,
-      windDirection: c.wind_direction_10m,
-      conditions: CODES[c.weather_code] || 'Unknown',
-      time: c.time,
-    });
+    res.json(weather);
   } catch (err) {
     next(err);
   }
