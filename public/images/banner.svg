@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 140">
+  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#60a5fa"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+  <rect width="800" height="140" fill="url(#g)"/>
+  <circle cx="680" cy="50" r="28" fill="#fde047"/>
+  <ellipse cx="200" cy="85" rx="70" ry="28" fill="#fff" opacity=".9"/>
+  <ellipse cx="260" cy="70" rx="50" ry="26" fill="#fff" opacity=".9"/>
+  <text x="400" y="80" font-size="30" fill="#fff" text-anchor="middle" font-family="Arial">Weather Station</text>
+</svg>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weather Station</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <img class="banner" src="images/banner.svg" alt="Weather Station banner">
+    <h1>Weather Station</h1>
+    <p class="sub">Live weather, wherever you are.</p>
+
+    <form id="search-form" action="/api/weather" method="get">
+      <input id="city" name="city" type="text" placeholder="Search city (e.g. Mumbai)" required>
+      <button type="submit">Search</button>
+    </form>
+
+    <p id="message" class="message"></p>
+
+    <section id="result" hidden>
+      <h2 id="place"></h2>
+      <p id="time" class="sub"></p>
+      <div class="grid">
+        <div class="card"><h3>Temperature</h3><p class="big"><span id="temp"></span>°C</p><small id="feels"></small></div>
+        <div class="card"><h3>Humidity</h3><p class="big"><span id="hum"></span>%</p><small>Relative humidity</small></div>
+        <div class="card"><h3>Conditions</h3><p class="big" id="cond"></p><small>Current sky conditions</small></div>
+        <div class="card"><h3>Wind Speed</h3><p class="big"><span id="wind"></span> km/h</p><small id="dir"></small></div>
+      </div>
+    </section>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
